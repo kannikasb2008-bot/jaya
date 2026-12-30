@@ -25,8 +25,8 @@ body {
 }
 
 .game-shell {
-  width: 100%;
-  max-width: 500px;
+  width: min(100%, 520px);
+  max-height: 96vh;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -66,6 +66,8 @@ body {
   position: relative;
   width: 100%;
   aspect-ratio: 2 / 3;
+  max-height: calc(96vh - 130px);
+  margin: 0 auto;
   background: #090b12;
   border: 2px solid var(--border);
   border-radius: 14px;

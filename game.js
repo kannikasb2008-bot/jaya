@@ -1,6 +1,25 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
+const GAME_WIDTH = 480;
+const GAME_HEIGHT = 720;
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const targetW = Math.max(1, Math.round(rect.width * dpr));
+  const targetH = Math.max(1, Math.round(rect.height * dpr));
+
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  ctx.setTransform(canvas.width / GAME_WIDTH, 0, 0, canvas.height / GAME_HEIGHT, 0, 0);
+}
+
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
 // HUD elements
 const scoreEl = document.getElementById("score");
 const bestScoreEl = document.getElementById("best-score");
@@ -25,8 +44,8 @@ const COLORS = [
 ];
 
 const LANES = 4;
-const ROAD_PADDING = 44;
-const ROAD_WIDTH = canvas.width - ROAD_PADDING * 2;
+const ROAD_PADDING = 54;
+const ROAD_WIDTH = GAME_WIDTH - ROAD_PADDING * 2;
 const LANE_WIDTH = ROAD_WIDTH / LANES;
 
 const BEST_KEY = "color_boost_best_score";
@@ -53,7 +72,7 @@ const keys = {
 const player = {
   lane: 1,
   x: laneCenter(1),
-  y: canvas.height - 120,
+  y: GAME_HEIGHT - 120,
   width: 44,
   height: 76,
   colorIndex: 0,
@@ -267,7 +286,7 @@ function update(dt) {
       continue;
     }
 
-    if (pad.y > canvas.height + 60) {
+    if (pad.y > GAME_HEIGHT + 60) {
       boostPads.splice(i, 1);
     }
   }
@@ -311,7 +330,7 @@ function update(dt) {
       }
     }
 
-    if (car.y > canvas.height + 100) {
+    if (car.y > GAME_HEIGHT + 100) {
       traffic.splice(i, 1);
     }
   }
@@ -329,21 +348,59 @@ function update(dt) {
 }
 
 function drawRoad() {
-  // Grass / shoulders
-  ctx.fillStyle = "#0b1020";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // Colorful gradient roadside background
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+  bgGrad.addColorStop(0, "#1d1147");
+  bgGrad.addColorStop(0.5, "#0f2c4c");
+  bgGrad.addColorStop(1, "#143d3b");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-  // Asphalt
-  ctx.fillStyle = "#161b2e";
-  ctx.fillRect(ROAD_PADDING, 0, ROAD_WIDTH, canvas.height);
+  // Scrolling roadside scenery (trees & neon posts)
+  const sceneryStep = 120;
+  const sceneryOffset = (roadOffset * 2) % sceneryStep;
+  for (let y = -sceneryStep + sceneryOffset; y < GAME_HEIGHT + sceneryStep; y += sceneryStep) {
+    // Left shoulder tree/orb
+    ctx.fillStyle = "#00d9ff";
+    ctx.beginPath();
+    ctx.arc(22, y, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#7c3aed";
+    ctx.beginPath();
+    ctx.arc(22, y + 6, 7, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Road edges
-  ctx.fillStyle = "#00f0ff";
-  ctx.fillRect(ROAD_PADDING - 4, 0, 4, canvas.height);
-  ctx.fillRect(ROAD_PADDING + ROAD_WIDTH, 0, 4, canvas.height);
+    // Right shoulder tree/orb
+    ctx.fillStyle = "#ff2e93";
+    ctx.beginPath();
+    ctx.arc(GAME_WIDTH - 22, y + 50, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffe600";
+    ctx.beginPath();
+    ctx.arc(GAME_WIDTH - 22, y + 56, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Asphalt road
+  const roadGrad = ctx.createLinearGradient(ROAD_PADDING, 0, ROAD_PADDING + ROAD_WIDTH, 0);
+  roadGrad.addColorStop(0, "#171c30");
+  roadGrad.addColorStop(0.5, "#212842");
+  roadGrad.addColorStop(1, "#171c30");
+  ctx.fillStyle = roadGrad;
+  ctx.fillRect(ROAD_PADDING, 0, ROAD_WIDTH, GAME_HEIGHT);
+
+  // Alternating colorful racing curbs
+  const curbHeight = 30;
+  const curbOffset = roadOffset % (curbHeight * 2);
+  for (let y = -curbHeight * 2 + curbOffset; y < GAME_HEIGHT + curbHeight; y += curbHeight) {
+    const isEven = Math.floor((y - curbOffset) / curbHeight) % 2 === 0;
+    ctx.fillStyle = isEven ? "#ff2e93" : "#ffe600";
+    ctx.fillRect(ROAD_PADDING - 8, y, 8, curbHeight);
+    ctx.fillRect(ROAD_PADDING + ROAD_WIDTH, y, 8, curbHeight);
+  }
 
   // Dashed lane dividers
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
   ctx.lineWidth = 3;
   ctx.setLineDash([28, 32]);
   ctx.lineDashOffset = -roadOffset;
@@ -352,7 +409,7 @@ function drawRoad() {
     const x = ROAD_PADDING + LANE_WIDTH * i;
     ctx.beginPath();
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, canvas.height);
+    ctx.lineTo(x, GAME_HEIGHT);
     ctx.stroke();
   }
   ctx.setLineDash([]);
