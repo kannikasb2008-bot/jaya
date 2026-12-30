@@ -1,0 +1,498 @@
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// HUD elements
+const scoreEl = document.getElementById("score");
+const bestScoreEl = document.getElementById("best-score");
+const comboEl = document.getElementById("combo");
+const speedEl = document.getElementById("speed");
+const livesEl = document.getElementById("lives");
+const finalScoreEl = document.getElementById("finalScore");
+
+// Overlays & buttons
+const startOverlay = document.getElementById("startOverlay");
+const pauseOverlay = document.getElementById("pauseOverlay");
+const gameOverOverlay = document.getElementById("gameOverOverlay");
+const startBtn = document.getElementById("startBtn");
+const resumeBtn = document.getElementById("resumeBtn");
+const restartBtn = document.getElementById("restartBtn");
+const colorButtons = document.querySelectorAll(".color-btn");
+
+const COLORS = [
+  { name: "CYAN", hex: "#00f0ff", glow: "rgba(0, 240, 255, 0.55)" },
+  { name: "MAGENTA", hex: "#ff2e93", glow: "rgba(255, 46, 147, 0.55)" },
+  { name: "GOLD", hex: "#ffe600", glow: "rgba(255, 230, 0, 0.55)" },
+];
+
+const LANES = 4;
+const ROAD_PADDING = 44;
+const ROAD_WIDTH = canvas.width - ROAD_PADDING * 2;
+const LANE_WIDTH = ROAD_WIDTH / LANES;
+
+const BEST_KEY = "color_boost_best_score";
+
+let state = "start"; // start | playing | paused | gameover
+let score = 0;
+let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
+let combo = 1;
+let lives = 3;
+let baseSpeed = 320;
+let currentSpeed = 320;
+let boostTimer = 0;
+let invulnTimer = 0;
+let roadOffset = 0;
+let spawnTimer = 0;
+let padTimer = 0;
+let lastTime = 0;
+
+const keys = {
+  up: false,
+  down: false,
+};
+
+const player = {
+  lane: 1,
+  x: laneCenter(1),
+  y: canvas.height - 120,
+  width: 44,
+  height: 76,
+  colorIndex: 0,
+};
+
+let traffic = [];
+let boostPads = [];
+let particles = [];
+
+bestScoreEl.textContent = bestScore;
+
+function laneCenter(lane) {
+  return ROAD_PADDING + LANE_WIDTH * lane + LANE_WIDTH / 2;
+}
+
+function setPlayerColor(index) {
+  player.colorIndex = index;
+  colorButtons.forEach((btn, i) => {
+    btn.classList.toggle("active", i === index);
+  });
+}
+
+function cycleColor() {
+  setPlayerColor((player.colorIndex + 1) % COLORS.length);
+}
+
+function resetGame() {
+  score = 0;
+  combo = 1;
+  lives = 3;
+  baseSpeed = 320;
+  currentSpeed = 320;
+  boostTimer = 0;
+  invulnTimer = 0;
+  spawnTimer = 0.6;
+  padTimer = 1.0;
+  traffic = [];
+  boostPads = [];
+  particles = [];
+  player.lane = 1;
+  player.x = laneCenter(1);
+  setPlayerColor(0);
+  updateHUD();
+}
+
+function startGame() {
+  resetGame();
+  state = "playing";
+  startOverlay.classList.remove("visible");
+  pauseOverlay.classList.remove("visible");
+  gameOverOverlay.classList.remove("visible");
+}
+
+function togglePause() {
+  if (state === "playing") {
+    state = "paused";
+    pauseOverlay.classList.add("visible");
+  } else if (state === "paused") {
+    state = "playing";
+    pauseOverlay.classList.remove("visible");
+  }
+}
+
+function endGame() {
+  state = "gameover";
+  const rounded = Math.floor(score);
+  if (rounded > bestScore) {
+    bestScore = rounded;
+    localStorage.setItem(BEST_KEY, String(bestScore));
+    bestScoreEl.textContent = bestScore;
+  }
+  finalScoreEl.textContent = rounded;
+  gameOverOverlay.classList.add("visible");
+}
+
+function updateHUD() {
+  scoreEl.textContent = Math.floor(score);
+  comboEl.textContent = `x${combo}`;
+  speedEl.textContent = `${Math.round(currentSpeed * 0.45)} km/h`;
+  livesEl.textContent = "♥".repeat(Math.max(0, lives)) || "—";
+}
+
+function spawnTraffic() {
+  const lane = Math.floor(Math.random() * LANES);
+  // Avoid overlapping another car near the top
+  const blocked = traffic.some((c) => c.lane === lane && c.y < 140);
+  if (blocked) return;
+
+  const palette = ["#64748b", "#94a3b8", "#e11d48", "#f97316", "#38bdf8"];
+  traffic.push({
+    lane,
+    x: laneCenter(lane),
+    y: -90,
+    width: 44,
+    height: 76,
+    speed: 140 + Math.random() * 110,
+    color: palette[Math.floor(Math.random() * palette.length)],
+  });
+}
+
+function spawnBoostPad() {
+  const lane = Math.floor(Math.random() * LANES);
+  const colorIndex = Math.floor(Math.random() * COLORS.length);
+  boostPads.push({
+    lane,
+    x: laneCenter(lane),
+    y: -50,
+    width: LANE_WIDTH * 0.68,
+    height: 36,
+    colorIndex,
+  });
+}
+
+function emitParticles(x, y, color, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 60 + Math.random() * 180;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.45 + Math.random() * 0.25,
+      maxLife: 0.7,
+      color,
+      size: 3 + Math.random() * 4,
+    });
+  }
+}
+
+function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+  return (
+    Math.abs(ax - bx) * 2 < aw + bw &&
+    Math.abs(ay - by) * 2 < ah + bh
+  );
+}
+
+function update(dt) {
+  if (state !== "playing") return;
+
+  // Gradually ramp base speed
+  baseSpeed = Math.min(540, baseSpeed + dt * 6);
+
+  let targetSpeed = baseSpeed;
+  if (keys.up) targetSpeed += 120;
+  if (keys.down) targetSpeed -= 110;
+  if (boostTimer > 0) {
+    boostTimer -= dt;
+    targetSpeed += 220;
+    if (Math.random() < 0.6) {
+      emitParticles(
+        player.x + (Math.random() - 0.5) * 20,
+        player.y + player.height / 2,
+        COLORS[player.colorIndex].hex,
+        2
+      );
+    }
+  }
+  if (invulnTimer > 0) invulnTimer -= dt;
+
+  currentSpeed += (targetSpeed - currentSpeed) * Math.min(1, dt * 8);
+
+  // Smooth lane interpolation
+  const targetX = laneCenter(player.lane);
+  player.x += (targetX - player.x) * Math.min(1, dt * 16);
+
+  // Road scroll & score
+  roadOffset = (roadOffset + currentSpeed * dt) % 60;
+  score += (currentSpeed * dt * 0.08) * combo;
+
+  // Spawning
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    spawnTraffic();
+    spawnTimer = Math.max(0.42, 1.15 - (baseSpeed - 320) / 500);
+  }
+
+  padTimer -= dt;
+  if (padTimer <= 0) {
+    spawnBoostPad();
+    padTimer = 1.3 + Math.random() * 0.9;
+  }
+
+  // Update boost pads
+  for (let i = boostPads.length - 1; i >= 0; i--) {
+    const pad = boostPads[i];
+    pad.y += currentSpeed * dt;
+
+    if (
+      rectsOverlap(
+        player.x,
+        player.y,
+        player.width,
+        player.height,
+        pad.x,
+        pad.y,
+        pad.width,
+        pad.height
+      )
+    ) {
+      if (pad.colorIndex === player.colorIndex) {
+        boostTimer = 2.0;
+        combo = Math.min(8, combo + 1);
+        score += 100 * combo;
+        emitParticles(pad.x, pad.y, COLORS[pad.colorIndex].hex, 18);
+      } else {
+        combo = 1;
+        emitParticles(pad.x, pad.y, "#ffffff", 8);
+      }
+      boostPads.splice(i, 1);
+      continue;
+    }
+
+    if (pad.y > canvas.height + 60) {
+      boostPads.splice(i, 1);
+    }
+  }
+
+  // Update traffic
+  for (let i = traffic.length - 1; i >= 0; i--) {
+    const car = traffic[i];
+    car.y += (currentSpeed - car.speed * 0.45) * dt;
+
+    if (
+      invulnTimer <= 0 &&
+      rectsOverlap(
+        player.x,
+        player.y,
+        player.width - 6,
+        player.height - 6,
+        car.x,
+        car.y,
+        car.width - 6,
+        car.height - 6
+      )
+    ) {
+      if (boostTimer > 0) {
+        // Smash through traffic while boosting!
+        score += 150 * combo;
+        emitParticles(car.x, car.y, COLORS[player.colorIndex].hex, 22);
+        traffic.splice(i, 1);
+        continue;
+      } else {
+        lives -= 1;
+        combo = 1;
+        invulnTimer = 1.4;
+        emitParticles(player.x, player.y, "#ff3b30", 22);
+        traffic.splice(i, 1);
+        if (lives <= 0) {
+          updateHUD();
+          endGame();
+          return;
+        }
+        continue;
+      }
+    }
+
+    if (car.y > canvas.height + 100) {
+      traffic.splice(i, 1);
+    }
+  }
+
+  // Update particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  updateHUD();
+}
+
+function drawRoad() {
+  // Grass / shoulders
+  ctx.fillStyle = "#0b1020";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Asphalt
+  ctx.fillStyle = "#161b2e";
+  ctx.fillRect(ROAD_PADDING, 0, ROAD_WIDTH, canvas.height);
+
+  // Road edges
+  ctx.fillStyle = "#00f0ff";
+  ctx.fillRect(ROAD_PADDING - 4, 0, 4, canvas.height);
+  ctx.fillRect(ROAD_PADDING + ROAD_WIDTH, 0, 4, canvas.height);
+
+  // Dashed lane dividers
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([28, 32]);
+  ctx.lineDashOffset = -roadOffset;
+
+  for (let i = 1; i < LANES; i++) {
+    const x = ROAD_PADDING + LANE_WIDTH * i;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+function drawCar(x, y, w, h, color, glow = null, isPlayer = false) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  if (glow) {
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 18;
+  }
+
+  // Body
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h / 2, w, h, 10);
+  ctx.fill();
+
+  // Windshield
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#0b1020";
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 + 6, isPlayer ? -h / 2 + 14 : h / 2 - 28, w - 12, 16, 4);
+  ctx.fill();
+
+  // Headlights / Taillights
+  ctx.fillStyle = isPlayer ? "#ffffff" : "#ff3b30";
+  const lightY = isPlayer ? -h / 2 + 3 : h / 2 - 7;
+  ctx.fillRect(-w / 2 + 6, lightY, 8, 4);
+  ctx.fillRect(w / 2 - 14, lightY, 8, 4);
+
+  ctx.restore();
+}
+
+function draw() {
+  drawRoad();
+
+  // Boost pads
+  for (const pad of boostPads) {
+    const c = COLORS[pad.colorIndex];
+    ctx.save();
+    ctx.shadowColor = c.glow;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = c.hex;
+    ctx.beginPath();
+    ctx.roundRect(pad.x - pad.width / 2, pad.y - pad.height / 2, pad.width, pad.height, 8);
+    ctx.fill();
+
+    // Chevron
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#090b12";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(pad.x - 10, pad.y + 5);
+    ctx.lineTo(pad.x, pad.y - 6);
+    ctx.lineTo(pad.x + 10, pad.y + 5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Traffic
+  for (const car of traffic) {
+    drawCar(car.x, car.y, car.width, car.height, car.color, null, false);
+  }
+
+  // Player
+  if (invulnTimer <= 0 || Math.floor(invulnTimer * 12) % 2 === 0) {
+    const activeColor = COLORS[player.colorIndex];
+    drawCar(
+      player.x,
+      player.y,
+      player.width,
+      player.height,
+      activeColor.hex,
+      activeColor.glow,
+      true
+    );
+  }
+
+  // Particles
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function loop(timestamp) {
+  const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
+  lastTime = timestamp;
+
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// Input handling
+window.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+    if (state === "playing") player.lane = Math.max(0, player.lane - 1);
+  } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+    if (state === "playing") player.lane = Math.min(LANES - 1, player.lane + 1);
+  } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+    keys.up = true;
+  } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+    keys.down = true;
+  } else if (e.key === " ") {
+    e.preventDefault();
+    if (state === "playing") cycleColor();
+  } else if (e.key === "1") {
+    setPlayerColor(0);
+  } else if (e.key === "2") {
+    setPlayerColor(1);
+  } else if (e.key === "3") {
+    setPlayerColor(2);
+  } else if (e.key === "p" || e.key === "P") {
+    togglePause();
+  } else if (e.key === "r" || e.key === "R") {
+    if (state === "gameover") startGame();
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keys.up = false;
+  if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = false;
+});
+
+colorButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    setPlayerColor(Number(btn.dataset.color));
+  });
+});
+
+startBtn.addEventListener("click", startGame);
+resumeBtn.addEventListener("click", togglePause);
+restartBtn.addEventListener("click", startGame);
+
+requestAnimationFrame(loop);

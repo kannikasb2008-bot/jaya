@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Color Boost — 2D Racing Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud">
+      <div class="hud-item">
+        <span class="label">SCORE</span>
+        <span id="score" class="value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="label">BEST</span>
+        <span id="best-score" class="value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="label">COMBO</span>
+        <span id="combo" class="value">x1</span>
+      </div>
+      <div class="hud-item">
+        <span class="label">SPEED</span>
+        <span id="speed" class="value">0 km/h</span>
+      </div>
+      <div class="hud-item">
+        <span class="label">SHIELD</span>
+        <span id="lives" class="value">♥♥♥</span>
+      </div>
+    </header>
+
+    <main class="canvas-wrap">
+      <canvas id="gameCanvas" width="480" height="720"></canvas>
+
+      <!-- Start Overlay -->
+      <div id="startOverlay" class="overlay visible">
+        <h1>COLOR BOOST</h1>
+        <p class="subtitle">Match your car's color to the boost pads. Dodge traffic.</p>
+        <div class="controls-box">
+          <div><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> — Switch Lanes</div>
+          <div><kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> — Accelerate / Brake</div>
+          <div><kbd>Space</kbd> or <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> — Switch Color</div>
+          <div><kbd>P</kbd> — Pause</div>
+        </div>
+        <button id="startBtn" class="btn-primary">START RACE</button>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pauseOverlay" class="overlay">
+        <h2>PAUSED</h2>
+        <button id="resumeBtn" class="btn-primary">RESUME</button>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="gameOverOverlay" class="overlay">
+        <h2>CRASHED!</h2>
+        <p class="final-score">Final Score: <span id="finalScore">0</span></p>
+        <button id="restartBtn" class="btn-primary">RACE AGAIN</button>
+      </div>
+    </main>
+
+    <footer class="color-bar">
+      <button class="color-btn active" data-color="0" style="--btn-color: #00f0ff;">1 · CYAN</button>
+      <button class="color-btn" data-color="1" style="--btn-color: #ff2e93;">2 · MAGENTA</button>
+      <button class="color-btn" data-color="2" style="--btn-color: #ffe600;">3 · GOLD</button>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
