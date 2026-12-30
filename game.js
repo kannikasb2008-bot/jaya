@@ -427,6 +427,91 @@ function drawRoad() {
   ctx.setLineDash([]);
 }
 
+function drawPlayerCar(x, y, w, h, colorObj, tilt, isBoosting, isAccelerating) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+
+  // Neon underglow
+  ctx.shadowColor = colorObj.glow;
+  ctx.shadowBlur = isBoosting ? 28 : 16;
+
+  // Boost energy aura
+  if (isBoosting) {
+    ctx.strokeStyle = colorObj.hex;
+    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.55 + Math.sin(performance.now() * 0.02) * 0.25;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.8, h * 0.65, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // Animated dual exhaust flames
+  const flameLen = isBoosting ? 26 + Math.random() * 14 : isAccelerating ? 16 + Math.random() * 8 : 8 + Math.random() * 5;
+  ctx.fillStyle = isBoosting ? "#ffffff" : colorObj.hex;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.24, h / 2 - 2);
+  ctx.lineTo(-w * 0.14, h / 2 + flameLen);
+  ctx.lineTo(-w * 0.04, h / 2 - 2);
+  ctx.moveTo(w * 0.04, h / 2 - 2);
+  ctx.lineTo(w * 0.14, h / 2 + flameLen);
+  ctx.lineTo(w * 0.24, h / 2 - 2);
+  ctx.fill();
+
+  // Headlight cones
+  ctx.shadowBlur = 0;
+  const coneGrad = ctx.createLinearGradient(0, -h / 2, 0, -h / 2 - 70);
+  coneGrad.addColorStop(0, "rgba(255, 255, 255, 0.28)");
+  coneGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = coneGrad;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2 + 8, -h / 2);
+  ctx.lineTo(-w / 2 - 10, -h / 2 - 70);
+  ctx.lineTo(w / 2 + 10, -h / 2 - 70);
+  ctx.lineTo(w / 2 - 8, -h / 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Main aerodynamic chassis
+  ctx.shadowColor = colorObj.glow;
+  ctx.shadowBlur = isBoosting ? 24 : 14;
+  ctx.fillStyle = colorObj.hex;
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h / 2, w, h, [14, 14, 8, 8]);
+  ctx.fill();
+
+  // Center racing stripe
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(9, 11, 18, 0.35)";
+  ctx.fillRect(-5, -h / 2 + 2, 10, h - 4);
+
+  // Cockpit windshield
+  ctx.fillStyle = "#0b1020";
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 + 7, -h / 2 + 16, w - 14, 20, 6);
+  ctx.fill();
+
+  // Windshield highlight
+  ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 + 9, -h / 2 + 18, w - 18, 6, 3);
+  ctx.fill();
+
+  // Rear spoiler
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 - 2, h / 2 - 11, w + 4, 7, 3);
+  ctx.fill();
+
+  // Headlights
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(-w / 2 + 6, -h / 2 + 3, 9, 4);
+  ctx.fillRect(w / 2 - 15, -h / 2 + 3, 9, 4);
+
+  ctx.restore();
+}
+
 function drawCar(x, y, w, h, color, glow = null, isPlayer = false) {
   ctx.save();
   ctx.translate(x, y);
@@ -492,14 +577,16 @@ function draw() {
   // Player
   if (invulnTimer <= 0 || Math.floor(invulnTimer * 12) % 2 === 0) {
     const activeColor = COLORS[player.colorIndex];
-    drawCar(
+    const tilt = Math.max(-0.22, Math.min(0.22, (laneCenter(player.lane) - player.x) * 0.004));
+    drawPlayerCar(
       player.x,
       player.y,
       player.width,
       player.height,
-      activeColor.hex,
-      activeColor.glow,
-      true
+      activeColor,
+      tilt,
+      boostTimer > 0,
+      keys.up
     );
   }
 
