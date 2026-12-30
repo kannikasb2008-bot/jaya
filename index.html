@@ -34,17 +34,49 @@
     <main class="canvas-wrap">
       <canvas id="gameCanvas" width="480" height="720"></canvas>
 
-      <!-- Start Overlay -->
+      <!-- Start / Main Menu Overlay -->
       <div id="startOverlay" class="overlay visible">
+        <div class="menu-badge">ARCADE HIGHWAY RACER</div>
         <h1>COLOR BOOST</h1>
         <p class="subtitle">Match your car's color to the boost pads. Dodge traffic.</p>
+
+        <div class="level-select">
+          <span class="section-label">SELECT LEVEL</span>
+          <div class="level-options">
+            <button class="level-btn active" data-level="easy">
+              <strong>NEON CRUISE</strong>
+              <span>Chill pace</span>
+            </button>
+            <button class="level-btn" data-level="normal">
+              <strong>TURBO RUSH</strong>
+              <span>Balanced</span>
+            </button>
+            <button class="level-btn" data-level="hard">
+              <strong>HYPERDRIVE</strong>
+              <span>High speed</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-actions">
+          <button id="startBtn" class="btn-primary">START GAME</button>
+          <button id="instructionsBtn" class="btn-secondary">INSTRUCTIONS</button>
+        </div>
+      </div>
+
+      <!-- Instructions Overlay -->
+      <div id="instructionsOverlay" class="overlay">
+        <h2>HOW TO PLAY</h2>
         <div class="controls-box">
           <div><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> — Switch Lanes</div>
           <div><kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> — Accelerate / Brake</div>
           <div><kbd>Space</kbd> or <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> — Switch Color</div>
           <div><kbd>P</kbd> — Pause</div>
         </div>
-        <button id="startBtn" class="btn-primary">START RACE</button>
+        <p class="subtitle">
+          Hit boost pads matching your car's color for a speed surge, combo multiplier, and temporary traffic-smashing power!
+        </p>
+        <button id="backToMenuBtn" class="btn-primary">BACK TO MENU</button>
       </div>
 
       <!-- Pause Overlay -->

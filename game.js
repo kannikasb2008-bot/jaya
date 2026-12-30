@@ -30,12 +30,23 @@ const finalScoreEl = document.getElementById("finalScore");
 
 // Overlays & buttons
 const startOverlay = document.getElementById("startOverlay");
+const instructionsOverlay = document.getElementById("instructionsOverlay");
 const pauseOverlay = document.getElementById("pauseOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
 const startBtn = document.getElementById("startBtn");
+const instructionsBtn = document.getElementById("instructionsBtn");
+const backToMenuBtn = document.getElementById("backToMenuBtn");
 const resumeBtn = document.getElementById("resumeBtn");
 const restartBtn = document.getElementById("restartBtn");
+const levelButtons = document.querySelectorAll(".level-btn");
 const colorButtons = document.querySelectorAll(".color-btn");
+
+const LEVELS = {
+  easy: { baseSpeed: 280, spawnRate: 1.3 },
+  normal: { baseSpeed: 340, spawnRate: 1.05 },
+  hard: { baseSpeed: 420, spawnRate: 0.8 },
+};
+let selectedLevel = "easy";
 
 const COLORS = [
   { name: "CYAN", hex: "#00f0ff", glow: "rgba(0, 240, 255, 0.55)" },
@@ -100,14 +111,15 @@ function cycleColor() {
 }
 
 function resetGame() {
+  const cfg = LEVELS[selectedLevel];
   score = 0;
   combo = 1;
   lives = 3;
-  baseSpeed = 320;
-  currentSpeed = 320;
+  baseSpeed = cfg.baseSpeed;
+  currentSpeed = cfg.baseSpeed;
   boostTimer = 0;
   invulnTimer = 0;
-  spawnTimer = 0.6;
+  spawnTimer = cfg.spawnRate * 0.6;
   padTimer = 1.0;
   traffic = [];
   boostPads = [];
@@ -548,8 +560,42 @@ colorButtons.forEach((btn) => {
   });
 });
 
+levelButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedLevel = btn.dataset.level;
+    levelButtons.forEach((b) => b.classList.toggle("active", b === btn));
+  });
+});
+
+instructionsBtn.addEventListener("click", () => {
+  startOverlay.classList.remove("visible");
+  instructionsOverlay.classList.add("visible");
+});
+
+backToMenuBtn.addEventListener("click", () => {
+  instructionsOverlay.classList.remove("visible");
+  startOverlay.classList.add("visible");
+});
+
 startBtn.addEventListener("click", startGame);
 resumeBtn.addEventListener("click", togglePause);
-restartBtn.addEventListener("click", startGame);
+relevelButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedLevel = btn.dataset.level;
+    levelButtons.forEach((b) => b.classList.toggle("active", b === btn));
+  });
+});
+
+instructionsBtn.addEventListener("click", () => {
+  startOverlay.classList.remove("visible");
+  instructionsOverlay.classList.add("visible");
+});
+
+backToMenuBtn.addEventListener("click", () => {
+  instructionsOverlay.classList.remove("visible");
+  startOverlay.classList.add("visible");
+});
+
+startBtn.addEventListener("click", startGame);
 
 requestAnimationFrame(loop);
