@@ -73,6 +73,7 @@ let baseSpeed = 320;
 let currentSpeed = 320;
 let boostMeter = 0;
 let boostTimer = 0;
+let mismatchTimer = 0;
 let invulnTimer = 0;
 let roadOffset = 0;
 let spawnTimer = 0;
@@ -99,6 +100,7 @@ const player = {
 let traffic = [];
 let boostPads = [];
 let particles = [];
+let floatingTexts = [];
 
 bestScoreEl.textContent = bestScore;
 
@@ -126,12 +128,14 @@ function resetGame() {
   currentSpeed = cfg.baseSpeed;
   boostMeter = 0;
   boostTimer = 0;
+  mismatchTimer = 0;
   invulnTimer = 0;
   spawnTimer = cfg.spawnRate * 0.6;
   padTimer = 1.0;
   traffic = [];
   boostPads = [];
   particles = [];
+  floatingTexts = [];
   player.x = laneCenter(1);
   player.y = GAME_HEIGHT - 120;
   player.vx = 0;
@@ -257,6 +261,7 @@ function update(dt) {
     }
   }
   boostMeter = Math.max(0, boostMeter - dt * 6);
+  if (mismatchTimer > 0) mismatchTimer = Math.max(0, mismatchTimer - dt);
   if (invulnTimer > 0) invulnTimer -= dt;
 
   currentSpeed += (targetSpeed - currentSpeed) * Math.min(1, dt * 8);
@@ -322,8 +327,19 @@ function update(dt) {
         score += 100 * combo;
         emitParticles(pad.x, pad.y, COLORS[pad.colorIndex].hex, 18);
       } else {
+        // Different color gate: prevent boost charging and show mismatch feedback
+        boostTimer = 0;
         combo = 1;
-        emitParticles(pad.x, pad.y, "#ffffff", 8);
+        mismatchTimer = 0.45;
+        emitParticles(pad.x, pad.y, "#ff3b30", 16);
+        floatingTexts.push({
+          x: pad.x,
+          y: pad.y,
+          text: "MISMATCH!",
+          color: "#ff3b30",
+          life: 0.75,
+          maxLife: 0.75,
+        });
       }
       boostPads.splice(i, 1);
       continue;
@@ -385,6 +401,14 @@ function update(dt) {
     p.y += p.vy * dt;
     p.life -= dt;
     if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  // Update floating feedback texts
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 55 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
   }
 
   updateHUD();
@@ -575,6 +599,12 @@ function drawCar(x, y, w, h, color, glow = null, isPlayer = false) {
 }
 
 function draw() {
+  ctx.save();
+  if (mismatchTimer > 0) {
+    const shake = mismatchTimer * 12;
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  }
+
   drawRoad();
 
   // Colored racing gates
@@ -648,6 +678,27 @@ function draw() {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+
+  // Floating feedback texts
+  for (const ft of floatingTexts) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.font = "800 15px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = ft.color;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
+    ctx.shadowBlur = 6;
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  }
+
+  // Red mismatch flash overlay
+  if (mismatchTimer > 0) {
+    ctx.fillStyle = `rgba(255, 59, 48, ${mismatchTimer * 0.45})`;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  }
+
+  ctx.restore();
 }
 
 function loop(timestamp) {
