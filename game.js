@@ -49,9 +49,10 @@ const LEVELS = {
 let selectedLevel = "easy";
 
 const COLORS = [
-  { name: "CYAN", hex: "#00f0ff", glow: "rgba(0, 240, 255, 0.55)" },
-  { name: "MAGENTA", hex: "#ff2e93", glow: "rgba(255, 46, 147, 0.55)" },
-  { name: "GOLD", hex: "#ffe600", glow: "rgba(255, 230, 0, 0.55)" },
+  { name: "RED", hex: "#ff3b30", glow: "rgba(255, 59, 48, 0.55)" },
+  { name: "BLUE", hex: "#00b4ff", glow: "rgba(0, 180, 255, 0.55)" },
+  { name: "GREEN", hex: "#22c55e", glow: "rgba(34, 197, 94, 0.55)" },
+  { name: "YELLOW", hex: "#ffe600", glow: "rgba(255, 230, 0, 0.55)" },
 ];
 
 const LANES = 4;
@@ -197,8 +198,8 @@ function spawnBoostPad() {
     lane,
     x: laneCenter(lane),
     y: -50,
-    width: LANE_WIDTH * 0.68,
-    height: 36,
+    width: LANE_WIDTH * 0.82,
+    height: 32,
     colorIndex,
   });
 }
@@ -567,25 +568,43 @@ function drawCar(x, y, w, h, color, glow = null, isPlayer = false) {
 function draw() {
   drawRoad();
 
-  // Boost pads
+  // Colored racing gates
   for (const pad of boostPads) {
     const c = COLORS[pad.colorIndex];
+    const left = pad.x - pad.width / 2;
+    const right = pad.x + pad.width / 2;
+    const top = pad.y - pad.height / 2;
+
     ctx.save();
     ctx.shadowColor = c.glow;
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 16;
+
+    // Translucent gate energy field
+    ctx.fillStyle = c.glow;
+    ctx.globalAlpha = 0.28;
+    ctx.fillRect(left + 4, top + 6, pad.width - 8, pad.height - 8);
+    ctx.globalAlpha = 1;
+
+    // Left & right gate posts
     ctx.fillStyle = c.hex;
     ctx.beginPath();
-    ctx.roundRect(pad.x - pad.width / 2, pad.y - pad.height / 2, pad.width, pad.height, 8);
+    ctx.roundRect(left, top, 8, pad.height, 4);
+    ctx.roundRect(right - 8, top, 8, pad.height, 4);
     ctx.fill();
 
-    // Chevron
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = "#090b12";
-    ctx.lineWidth = 3;
+    // Overhead archway bar
     ctx.beginPath();
-    ctx.moveTo(pad.x - 10, pad.y + 5);
-    ctx.lineTo(pad.x, pad.y - 6);
-    ctx.lineTo(pad.x + 10, pad.y + 5);
+    ctx.roundRect(left - 2, top, pad.width + 4, 8, 4);
+    ctx.fill();
+
+    // Directional chevron inside gate
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(pad.x - 9, pad.y + 7);
+    ctx.lineTo(pad.x, pad.y - 2);
+    ctx.lineTo(pad.x + 9, pad.y + 7);
     ctx.stroke();
     ctx.restore();
   }
@@ -650,6 +669,8 @@ window.addEventListener("keydown", (e) => {
     setPlayerColor(1);
   } else if (e.key === "3") {
     setPlayerColor(2);
+  } else if (e.key === "4") {
+    setPlayerColor(3);
   } else if (e.key === "p" || e.key === "P") {
     togglePause();
   } else if (e.key === "r" || e.key === "R") {
