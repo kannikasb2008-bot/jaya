@@ -76,14 +76,17 @@ let padTimer = 0;
 let lastTime = 0;
 
 const keys = {
+  left: false,
+  right: false,
   up: false,
   down: false,
 };
 
 const player = {
-  lane: 1,
   x: laneCenter(1),
   y: GAME_HEIGHT - 120,
+  vx: 0,
+  vy: 0,
   width: 44,
   height: 76,
   colorIndex: 0,
@@ -124,8 +127,10 @@ function resetGame() {
   traffic = [];
   boostPads = [];
   particles = [];
-  player.lane = 1;
   player.x = laneCenter(1);
+  player.y = GAME_HEIGHT - 120;
+  player.vx = 0;
+  player.vy = 0;
   setPlayerColor(0);
   updateHUD();
 }
@@ -247,9 +252,25 @@ function update(dt) {
 
   currentSpeed += (targetSpeed - currentSpeed) * Math.min(1, dt * 8);
 
-  // Smooth lane interpolation
-  const targetX = laneCenter(player.lane);
-  player.x += (targetX - player.x) * Math.min(1, dt * 16);
+  // Smooth 4-way movement within playable road area
+  const moveSpeedX = 340;
+  const moveSpeedY = 280;
+  const targetVx = (keys.right ? 1 : 0) * moveSpeedX - (keys.left ? 1 : 0) * moveSpeedX;
+  const targetVy = (keys.down ? 1 : 0) * moveSpeedY - (keys.up ? 1 : 0) * moveSpeedY;
+
+  player.vx += (targetVx - player.vx) * Math.min(1, dt * 14);
+  player.vy += (targetVy - player.vy) * Math.min(1, dt * 14);
+
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  const minX = ROAD_PADDING + player.width / 2 + 4;
+  const maxX = ROAD_PADDING + ROAD_WIDTH - player.width / 2 - 4;
+  const minY = player.height / 2 + 24;
+  const maxY = GAME_HEIGHT - player.height / 2 - 20;
+
+  player.x = Math.max(minX, Math.min(maxX, player.x));
+  player.y = Math.max(minY, Math.min(maxY, player.y));
 
   // Road scroll & score
   roadOffset = (roadOffset + currentSpeed * dt) % 60;
@@ -577,7 +598,7 @@ function draw() {
   // Player
   if (invulnTimer <= 0 || Math.floor(invulnTimer * 12) % 2 === 0) {
     const activeColor = COLORS[player.colorIndex];
-    const tilt = Math.max(-0.22, Math.min(0.22, (laneCenter(player.lane) - player.x) * 0.004));
+    const tilt = Math.max(-0.22, Math.min(0.22, player.vx * 0.0006));
     drawPlayerCar(
       player.x,
       player.y,
@@ -613,9 +634,9 @@ function loop(timestamp) {
 // Input handling
 window.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-    if (state === "playing") player.lane = Math.max(0, player.lane - 1);
+    keys.left = true;
   } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-    if (state === "playing") player.lane = Math.min(LANES - 1, player.lane + 1);
+    keys.right = true;
   } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
     keys.up = true;
   } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
@@ -637,6 +658,8 @@ window.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("keyup", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
   if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keys.up = false;
   if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = false;
 });
