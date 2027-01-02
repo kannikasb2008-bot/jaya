@@ -26,6 +26,8 @@ const bestScoreEl = document.getElementById("best-score");
 const comboEl = document.getElementById("combo");
 const speedEl = document.getElementById("speed");
 const livesEl = document.getElementById("lives");
+const boostFillEl = document.getElementById("boostFill");
+const boostPercentEl = document.getElementById("boostPercent");
 const finalScoreEl = document.getElementById("finalScore");
 
 // Overlays & buttons
@@ -69,6 +71,7 @@ let combo = 1;
 let lives = 3;
 let baseSpeed = 320;
 let currentSpeed = 320;
+let boostMeter = 0;
 let boostTimer = 0;
 let invulnTimer = 0;
 let roadOffset = 0;
@@ -121,6 +124,7 @@ function resetGame() {
   lives = 3;
   baseSpeed = cfg.baseSpeed;
   currentSpeed = cfg.baseSpeed;
+  boostMeter = 0;
   boostTimer = 0;
   invulnTimer = 0;
   spawnTimer = cfg.spawnRate * 0.6;
@@ -171,6 +175,9 @@ function updateHUD() {
   comboEl.textContent = `x${combo}`;
   speedEl.textContent = `${Math.round(currentSpeed * 0.45)} km/h`;
   livesEl.textContent = "♥".repeat(Math.max(0, lives)) || "—";
+  const pct = Math.round(boostMeter);
+  boostFillEl.style.width = `${pct}%`;
+  boostPercentEl.textContent = `${pct}%`;
 }
 
 function spawnTraffic() {
@@ -249,6 +256,7 @@ function update(dt) {
       );
     }
   }
+  boostMeter = Math.max(0, boostMeter - dt * 6);
   if (invulnTimer > 0) invulnTimer -= dt;
 
   currentSpeed += (targetSpeed - currentSpeed) * Math.min(1, dt * 8);
@@ -308,6 +316,7 @@ function update(dt) {
       )
     ) {
       if (pad.colorIndex === player.colorIndex) {
+        boostMeter = Math.min(100, boostMeter + 25);
         boostTimer = 2.0;
         combo = Math.min(8, combo + 1);
         score += 100 * combo;
